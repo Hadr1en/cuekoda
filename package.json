@@ -106,6 +106,7 @@
       "hardenedRuntime": false
     },
     "win": {
+      "icon": "build/icon-windows.png",
       "files": [
         "!src{,/**/*}",
         "!scripts{,/**/*}",
