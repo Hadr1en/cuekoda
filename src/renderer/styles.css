@@ -131,10 +131,12 @@
   }
   [data-window-overlay] .bar {
     /* Keep the renderer content clear of Windows' own caption buttons. */
+    padding-block: 4px;
     padding-inline-end: max(14px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 10px));
     min-block-size: env(titlebar-area-height, 42px);
     app-region: drag;
 
+    .logo { inline-size: 32px; block-size: 32px; }
     :is(button, select, input, a, label) { app-region: no-drag; }
   }
   [data-macos] .bar {

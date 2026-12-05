@@ -1204,13 +1204,15 @@ async function smokeWindowsTitleBar(window: BrowserWindow) {
         return rects.length >= 3 && rects.every((rect) => Math.abs(rect.top - rects[0].top) < 2);
       };
       const contentEnd = Math.max(...[...toolbar.querySelectorAll('.actions > button')].map((button) => button.getBoundingClientRect().right));
+      const logo = toolbar.querySelector('.logo').getBoundingClientRect();
       return document.documentElement.hasAttribute('data-window-overlay')
         && area.right < innerWidth && contentEnd <= area.right
+        && logo.width >= 32 && logo.height >= 32 && logo.bottom <= area.bottom
         && aligned('.actions > button') && aligned('.lib-tools > button');
     })()`);
-    if (!await readGeometry()) throw new Error('Caption controls overlap the default toolbar');
+    if (!await readGeometry()) throw new Error('Invalid Windows title bar layout at the default window size');
     window.setSize(980, 660);
-    if (!await readGeometry()) throw new Error('Caption controls overlap the minimum-width toolbar');
+    if (!await readGeometry()) throw new Error('Invalid Windows title bar layout at the minimum window size');
     await smokeSettingsActions(window);
     clearTimeout(timeout);
     console.log('Windows title bar geometry verified');
