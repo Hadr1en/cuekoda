@@ -54,6 +54,11 @@ Installers are rebuilt for every application change merged into `main` and publi
 | macOS 13+ Intel | `CueKoda-<version>-mac-x64.dmg` |
 | Windows 10 / 11 64-bit | `CueKoda-<version>-windows-setup.exe` |
 
+**Intel Macs running macOS Monterey (12).** The Intel DMG requires macOS Ventura (13) or later.
+CueKoda uses Electron 45, and [Electron requires macOS 13 starting with version 44](https://www.electronjs.org/blog/electron-44-0).
+If your Mac can be upgraded, follow [Apple’s macOS upgrade guide](https://support.apple.com/en-us/102662),
+then download the `-mac-x64.dmg` file from Releases. CueKoda currently offers no Monterey-compatible installer.
+
 **First launch:** the app is not signed by Apple or Microsoft yet.
 - **macOS**: drag CueKoda to Applications, open it once, then System Settings › Privacy & Security ›
   **Open Anyway**.
