@@ -1,6 +1,6 @@
 // Renders the logo SVGs to PNG with Electron's Chromium (offscreen).
 //   node_modules/.bin/electron scripts/render-logo.cjs
-// Outputs assets/logo/png/* and build/icon.png (1024 px, used by electron-builder for .icns / .ico).
+// Outputs assets/logo/png/* and build icons for electron-builder. Pass --windows for the Windows icon only.
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,7 +9,9 @@ const root = path.join(__dirname, '..');
 const logo = path.join(root, 'assets', 'logo');
 const out = path.join(logo, 'png');
 
-const jobs = [
+const windowsJob = ['cuekoda-icone-windows.svg', 512, 512, path.join(root, 'build', 'icon-windows.png')];
+const jobs = process.argv.includes('--windows') ? [windowsJob] : [
+  windowsJob,
   ['cuekoda-icone-macos.svg', 1024, 1024, path.join(root, 'build', 'icon.png')],
   ...[1024, 512, 256, 128, 64, 32, 16].map((s) => ['cuekoda-icone.svg', s, s, path.join(out, `cuekoda-icone-${s}.png`)]),
   ['cuekoda-symbole.svg', 512, 512, path.join(out, 'cuekoda-symbole-512.png')],
