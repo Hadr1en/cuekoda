@@ -648,6 +648,9 @@ export const EN_EXACT: Record<string, string> = {
   Monter: 'Move up',
   Descendre: 'Move down',
   Performances: 'Performance',
+  'Optimiser l’affichage des grandes bibliothèques': 'Optimize display for large libraries',
+  'Désactivez cette option si la navigation au clavier ou au lecteur d’écran vous pose problème.':
+    'Turn this option off if you have trouble navigating with the keyboard or a screen reader.',
   Automatique: 'Automatic',
   'Analyse locale uniquement (CPU) : aucun fichier n’est envoyé en ligne. Les résultats sont mis en cache : un fichier inchangé n’est pas ré-analysé.':
     'Local analysis only (CPU): no file is uploaded. Results are cached: an unchanged file is not re-analyzed.',
@@ -665,13 +668,15 @@ export const EN_EXACT: Record<string, string> = {
   'Apprentissage réinitialisé': 'Learning reset',
   'Réinitialiser l’apprentissage': 'Reset learning',
   'Mises à jour': 'Updates',
-  'Vérifier au démarrage s’il existe une nouvelle version': 'Check for a new version at startup',
-  'La vérification des mises à jour contacte GitHub sans transmettre les données de la bibliothèque. L’installation requiert une confirmation et vérifie la taille et l’empreinte SHA-256. Sur macOS, l’ancienne version est placée dans la Corbeille.':
-    'Update checks contact GitHub without sending library data. Installation requires confirmation and checks file size and the SHA-256 digest. On macOS, the previous version is moved to the Trash.',
+  'Vérifier les mises à jour au démarrage': 'Check for updates at startup',
   'Vérifier maintenant': 'Check now',
+  'Impossible d’enregistrer le réglage des mises à jour.': 'Could not save the update setting.',
   'Installer et redémarrer': 'Install and restart',
   'Langue / Language': 'Language',
   'Langue de l’interface': 'Interface language',
+  'La langue change au prochain lancement de CueKoda.': 'The language changes the next time you open CueKoda.',
+  'Langue enregistrée. Quittez puis relancez CueKoda pour l’appliquer.': 'Language saved. Quit and reopen CueKoda to apply it.',
+  'Impossible d’enregistrer la langue.': 'Could not save the language.',
   Système: 'System',
   'L’export conserve les noms des cues dans leur langue de saisie.':
     'Export preserves cue names in their original language.',

@@ -246,6 +246,14 @@
   }
 
   table { inline-size: 100%; }
+  #tracks.virtual-library {
+    overflow-anchor: none;
+    table-layout: fixed;
+    min-inline-size: 960px;
+    th.c-cues { inline-size: 120px; }
+    tbody tr.row > td { block-size: 38px; padding-block: 0; }
+    .library-spacer > td { border: 0; padding: 0; }
+  }
   th {
     position: sticky; z-index: 3; inset-block-start: 0; background: var(--color-panel); text-align: start; font-weight: 600;
     color: var(--color-muted); padding: 6px 10px; border-block-end: var(--ui-border);
@@ -578,6 +586,18 @@
     .about-head h2 { margin: 0; font-size: 24px; }
     .about-tagline { margin: 2px 0; color: var(--color-accent); font-weight: 650; letter-spacing: .3px; }
     .about-head .muted { margin: 0; }
+    .about-intro { display: grid; gap: 4px; margin-block-end: 16px; }
+    .about-intro p { margin: 0; }
+    .about-updates {
+      border: var(--ui-border); border-radius: 10px; padding: 12px 14px; margin-block-end: 16px;
+      background: var(--ui-row-hover-bg);
+    }
+    .about-update-row, .about-update-actions, .about-update-option { display: flex; align-items: center; gap: 8px; }
+    .about-update-row { justify-content: space-between; flex-wrap: wrap; }
+    .about-update-actions { flex-wrap: wrap; }
+    .about-update-row h3, #about-update-status, .about-update-option input { margin: 0; }
+    #about-update-status:not(:empty) { margin-block-start: 3px; }
+    .about-update-option { inline-size: fit-content; margin-block-start: 10px; cursor: pointer; }
     .about-links { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-block-start: 10px; }
     .about-support { margin-block: 6px 0; }
   }
