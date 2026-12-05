@@ -103,6 +103,7 @@ export interface WatchEvent {
 export interface ExportPreview {
   lines: string[];
   readyPaths: string[];
+  excludedCount: number;
 }
 
 export interface ExportResponse {
@@ -171,7 +172,7 @@ export interface CueKodaApi {
   pause(): Promise<void>;
   resume(): Promise<void>;
   cancel(paths?: string[]): Promise<void>;
-  retryErrors(): Promise<void>;
+  retryErrors(path?: string): Promise<void>;
   setSettings(patch: Partial<Settings>): Promise<Settings>;
   learningEvent(e: { type: 'deleted' | 'moved'; kind: string; beats?: number }): void;
   resetLearning(): Promise<string[]>;

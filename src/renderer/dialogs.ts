@@ -16,14 +16,6 @@ const closeBtn = (dlg: HTMLDialogElement) =>
 
 // ================================================================= export
 const SUPPORT_TEXT = { yes: '✓', partial: '≈', no: '✗' } as const;
-const TARGET_WORDMARK: Record<AdapterInfo['id'], string> = {
-  rekordbox: 'rekordbox',
-  traktor: 'TRAKTOR',
-  serato: 'serato',
-  engine: 'ENGINE DJ',
-  virtualdj: 'VirtualDJ',
-  djay: 'djay',
-};
 
 function traktorInspector(
   paths: string[], opts: ExportOptions, inspectedPath: string | null, onChoose: (path: string) => void, expanded: boolean,
@@ -120,7 +112,6 @@ export function openExport(currentPath: string | null, set?: { name: string; pat
         ...state.adapters.map((a) =>
           h('label', { class: `target${a.id === target ? ' on' : ''}` },
             h('input', { type: 'radio', name: 'target', checked: a.id === target, onchange: () => { target = a.id; void render(); } }),
-            h('span', { class: `target-wordmark target-wordmark-${a.id}`, 'aria-hidden': 'true' }, TARGET_WORDMARK[a.id]),
             h('b', {}, a.name),
             h('span', { class: 'muted' }, a.tagline),
           ),
@@ -157,11 +148,16 @@ export function openExport(currentPath: string | null, set?: { name: string; pat
       h('h3', {}, 'Import dans le logiciel'),
       h('ol', { class: 'summary' }, ...adapter.howToImport.map((l) => h('li', {}, l))),
       h('p', { class: 'muted' }, 'CueKoda sauvegarde le fichier de destination s’il existe déjà.'),
-      h('div', { class: 'dlg-actions' },
+      h('div', { class: 'dlg-actions export-actions' },
+        preview.excludedCount > 0
+          ? h('p', { class: 'note warn export-exclusions', id: 'export-exclusions' },
+            preview.excludedCount === 1 ? '1 morceau écarté de l’export' : `${preview.excludedCount} morceaux écartés de l’export`)
+          : null,
         closeBtn(dlg),
         h('button', {
           type: 'button',
           class: 'btn primary',
+          'aria-describedby': preview.excludedCount > 0 ? 'export-exclusions' : undefined,
           disabled: !preview.readyPaths.length,
           onclick: async () => {
             if (request !== previewRequest || exporting) return;
