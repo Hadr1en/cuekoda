@@ -32,7 +32,7 @@
     learningEvent: () => {},
     resetLearning: async () => [],
     traktorPlan: async () => null,
-    exportPreview: async (_id, paths) => ({ lines: [`${paths.length} morceau(x)`], readyPaths: paths }),
+    exportPreview: async (_id, paths) => ({ lines: [`${paths.length} morceau(x)`], readyPaths: paths, excludedCount: 0 }),
     exportCollection: async () => ({ ok: true, file: '/tmp/demo.xml' }),
     addWatchFolder: async () => settings,
     saveReference: async () => ({}),

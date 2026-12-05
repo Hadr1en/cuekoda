@@ -110,6 +110,13 @@ export const EN_EXACT: Record<string, string> = {
   profil: 'profile',
   Annuler: 'Cancel',
   '↻ Relancer les erreurs': '↻ Retry errors',
+  'Réessayer': 'Retry',
+  'Relancer l’analyse de ce morceau': 'Analyze this track again',
+  'Le fichier audio est illisible ou endommagé.': 'The audio file is unreadable or damaged.',
+  'Le fichier est illisible ou dure moins de 5 secondes.': 'The file is unreadable or shorter than 5 seconds.',
+  'Le fichier ne contient aucun signal audio exploitable.': 'The file contains no usable audio signal.',
+  'Le fichier a changé pendant l’analyse.': 'The file changed during analysis.',
+  'CueKoda n’a pas pu analyser ce fichier.': 'CueKoda could not analyze this file.',
   'Doublons et versions liées': 'Duplicates and related versions',
   Doublons: 'Duplicates',
   'Réglages (profils, performances, dossiers surveillés)': 'Settings (profiles, performance, watched folders)',
@@ -361,6 +368,7 @@ export const EN_EXACT: Record<string, string> = {
   'Aucun nouveau fichier audio (déjà dans la bibliothèque ?)': 'No new audio files (already in the library?)',
 
   // ================================================================ export dialog
+  '1 morceau écarté de l’export': '1 track excluded from export',
   Fermer: 'Close',
   'Exporter vers…': 'Export to…',
   "Plus": "More",
@@ -793,6 +801,7 @@ export const EN_PATTERNS: [RegExp, Rep][] = [
   [/^Tempo ([\d.]+) remplacé par ([\d.]+) \(pulsation plus rapide mieux alignée\)$/, (_, a, b) => `Tempo ${a} replaced by ${b} (faster pulse better aligned)`],
   [/^Tempo ([\d.]+) remplacé par ([\d.]+) \(motif rythmique récurrent\)$/, (_, a, b) => `Tempo ${a} replaced by ${b} (recurring rhythmic pattern)`],
   [/^⚠ Fichiers introuvables écartés \((\d+)\) : (.+)$/, (_, n, tracks) => `⚠ Missing files excluded (${n}): ${tracks}`],
+  [/^(\d+) morceaux écartés de l’export$/, '$1 tracks excluded from export'],
   [/^⚠ Morceaux sans analyse écartés : (\d+)$/, (_, n) => `⚠ Unanalyzed tracks excluded: ${n}`],
   [/^⚠ Tempo variable : Traktor ne reçoit qu’un tempo pour (\d+) morceau\(x\)$/, (_, n) => `⚠ Variable tempo: Traktor receives a single tempo for ${n} track(s)`],
   // set export and comment tags (export dialog, src/core/export/index.ts)

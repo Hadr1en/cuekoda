@@ -229,12 +229,12 @@
         </div>
 
         <section class="detail-inspector" aria-label="Préparation du morceau">
-        <div class="tabs" role="tablist" aria-label="Préparation">
+        <div id="detail-tabs" class="tabs" role="tablist" aria-label="Préparation">
           <button type="button" role="tab" aria-selected="true" aria-controls="tab-cues" id="t-cues">Hot cues</button>
-          <button type="button" role="tab" aria-selected="false" aria-controls="tab-loops" id="t-loops">Boucles</button>
-          <button type="button" role="tab" aria-selected="false" aria-controls="tab-sections" id="t-sections">Structure</button>
-          <button type="button" role="tab" aria-selected="false" aria-controls="tab-mix" id="t-mix">Mix &amp; compatibles</button>
-          <button type="button" role="tab" aria-selected="false" aria-controls="tab-info" id="t-info">Infos</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="tab-loops" id="t-loops" tabindex="-1">Boucles</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="tab-sections" id="t-sections" tabindex="-1">Structure</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="tab-mix" id="t-mix" tabindex="-1">Mix &amp; compatibles</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="tab-info" id="t-info" tabindex="-1">Infos</button>
         </div>
         <div id="tab-cues" role="tabpanel" aria-labelledby="t-cues" class="tabpanel"></div>
         <div id="tab-loops" role="tabpanel" aria-labelledby="t-loops" class="tabpanel" hidden></div>

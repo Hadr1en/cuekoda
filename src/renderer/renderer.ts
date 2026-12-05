@@ -44,7 +44,9 @@ const trackActions = $('track-actions');
 const mainWorkspace = document.querySelector<HTMLElement>('main')!;
 const workspaceSplitter = $<HTMLButtonElement>('workspace-splitter');
 const searchText = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-let activeTab = 'cues';
+const detailTabs = ['cues', 'loops', 'sections', 'mix', 'info'] as const;
+type DetailTab = typeof detailTabs[number];
+let activeTab: DetailTab = 'cues';
 let loopPlay: Loop | null = null;
 let batchTotal = 0;
 
@@ -469,10 +471,10 @@ function renderLibraryRows(virtual: boolean) {
       tr = h('tr', { class: 'row', tabIndex: 0, 'data-track': rec.path });
       const p = rec.path;
       tr.addEventListener('click', (e) => {
-        if (!(e.target as HTMLElement).closest('input')) chooseTrack(p, e);
+        if (!(e.target as HTMLElement).closest('input, button')) chooseTrack(p, e);
       });
       tr.addEventListener('dblclick', (e) => {
-        if (!(e.target as HTMLElement).closest('input') && !e.shiftKey && !e.ctrlKey && !e.metaKey) api.revealInFolder(p);
+        if (!(e.target as HTMLElement).closest('input, button') && !e.shiftKey && !e.ctrlKey && !e.metaKey) api.revealInFolder(p);
       });
       tr.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -640,6 +642,15 @@ function busyLine(rec: TrackRecord, inRow = false) {
   return h('span', { class: `busy-line ${rec.status}` }, bar, h('span', { class: 'muted' }, label));
 }
 
+function analysisErrorLabel(error = '') {
+  if (/^fichier illisible ou corrompu \(ffmpeg /i.test(error)) return 'Le fichier audio est illisible ou endommagé.';
+  if (error === 'audio trop court ou illisible (< 5 s)') return 'Le fichier est illisible ou dure moins de 5 secondes.';
+  if (error.startsWith('fichier de plus de ')) return error;
+  if (error === 'Aucun signal audio exploitable après conversion mono.') return 'Le fichier ne contient aucun signal audio exploitable.';
+  if (error.startsWith('Le fichier audio a changé pendant l’analyse.')) return 'Le fichier a changé pendant l’analyse.';
+  return 'CueKoda n’a pas pu analyser ce fichier.';
+}
+
 function renderRow(rec: TrackRecord, tr = rowEls.get(rec.path)) {
   if (!tr) return;
   const checkboxFocused = document.activeElement?.parentElement === tr.firstElementChild;
@@ -655,7 +666,7 @@ function renderRow(rec: TrackRecord, tr = rowEls.get(rec.path)) {
     rec.missing ? 'Fichier introuvable à cet emplacement'
     : rec.status === 'analyzing' ? `Analyse ${Math.round((rec.progress ?? 0) * 100)} % (${rec.stage ?? ''})`
       : rec.status === 'queued' ? 'En attente'
-        : rec.status === 'error' ? `Erreur : ${rec.error ?? ''}`
+        : rec.status === 'error' ? analysisErrorLabel(rec.error)
           : rec.status === 'cancelled' ? 'Annulé'
             : warn ? `À vérifier : ${[...reasons, ...r!.warnings].join(' ; ')}` : rec.reviewedAt ? 'Contrôlé à l’écoute' : rec.cached ? 'Analysé (cache)' : 'Analysé';
   tr.append(td(h('input', {
@@ -685,7 +696,21 @@ function renderRow(rec: TrackRecord, tr = rowEls.get(rec.path)) {
       td(fmtDur(r.durationSec), 'c-num muted'),
     );
   } else {
-    tr.append(td(rec.fileName), td(isBusy(rec) ? busyLine(rec, true) : h('span', { class: rec.status === 'error' ? 'err' : 'muted' }, stateText), ''));
+    const status = rec.status === 'error'
+      ? h('div', { class: 'track-error' },
+        h('span', { class: 'err', title: rec.error }, stateText),
+        rec.missing ? null : h('button', {
+          type: 'button',
+          class: 'btn small ghost',
+          title: 'Relancer l’analyse de ce morceau',
+          onclick: () => {
+            tr.focus({ preventScroll: true });
+            void api.retryErrors(rec.path);
+          },
+        }, 'Réessayer'),
+      )
+      : isBusy(rec) ? busyLine(rec, true) : h('span', { class: 'muted' }, stateText);
+    tr.append(td(rec.fileName), td(status));
     (tr.lastChild as HTMLTableCellElement).colSpan = 8;
   }
 }
@@ -942,7 +967,7 @@ function renderDetail() {
     r.overrides?.key ? h('span', { class: 'pill' }, 'manuel') : '',
     r.key.ambiguous ? h('span', { class: 'pill warn', title: 'Plusieurs tonalités plausibles' }, 'ambiguë') : '',
   );
-  ({ cues: renderCues, loops: renderLoops, sections: renderSections, mix: renderMix, info: renderInfo } as Record<string, (r: AnalysisResult) => void>)[activeTab](r);
+  ({ cues: renderCues, loops: renderLoops, sections: renderSections, mix: renderMix, info: renderInfo })[activeTab](r);
   redrawWave();
 }
 
@@ -1573,15 +1598,36 @@ function referenceBlock(r: AnalysisResult): HTMLElement {
 }
 
 // ===================================================================== events & wiring
-function setTab(id: string) {
+function setTab(id: DetailTab) {
   activeTab = id;
-  for (const t of ['cues', 'loops', 'sections', 'mix', 'info']) {
-    $(`t-${t}`).setAttribute('aria-selected', String(t === id));
-    $(`tab-${t}`).hidden = t !== id;
+  for (const t of detailTabs) {
+    const selected = t === id;
+    const tab = $(`t-${t}`);
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    $(`tab-${t}`).hidden = !selected;
   }
   renderDetail();
 }
-for (const t of ['cues', 'loops', 'sections', 'mix', 'info']) $(`t-${t}`).addEventListener('click', () => setTab(t));
+for (const tab of detailTabs) $(`t-${tab}`).addEventListener('click', () => setTab(tab));
+$('detail-tabs').addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const index = detailTabs.findIndex((tab) => $(`t-${tab}`) === event.target);
+  if (index < 0) return;
+  const last = detailTabs.length - 1;
+  let next: number;
+  switch (event.key) {
+    case 'ArrowLeft': next = index === 0 ? last : index - 1; break;
+    case 'ArrowRight': next = index === last ? 0 : index + 1; break;
+    case 'Home': next = 0; break;
+    case 'End': next = last; break;
+    default: return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  setTab(detailTabs[next]);
+  $(`t-${detailTabs[next]}`).focus();
+});
 
 // corrections → re-analysis with overrides (edits kept)
 function override(ov: Parameters<typeof api.setOverrides>[1], label: string) {

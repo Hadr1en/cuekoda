@@ -505,8 +505,11 @@ function registerIpc() {
   ipcMain.handle('pause', () => queue.pause());
   ipcMain.handle('resume', () => queue.resume());
   ipcMain.handle('cancel', (_e, paths?: string[]) => queue.cancel(paths));
-  ipcMain.handle('retry', () => {
-    for (const r of Object.values(records())) if (r.status === 'error' || r.status === 'cancelled') enqueue(r.path);
+  ipcMain.handle('retry', (_e, target?: unknown) => {
+    if (target !== undefined && typeof target !== 'string') return;
+    for (const r of Object.values(records())) {
+      if ((target === undefined || r.path === target) && (r.status === 'error' || r.status === 'cancelled')) enqueue(r.path);
+    }
   });
 
   ipcMain.handle('set-settings', (_e, patch: Partial<Settings>) => {
@@ -542,20 +545,20 @@ function registerIpc() {
 
   ipcMain.handle('export-preview', async (_e, id: AdapterInfo['id'], paths: unknown, opts: unknown): Promise<ExportPreview> => {
     const adapter = ADAPTERS.find((x) => x.id === id);
-    if (!adapter) return { lines: [], readyPaths: [] };
+    if (!adapter) return { lines: [], readyPaths: [], excludedCount: 0 };
     let safePaths: string[];
     let safeOptions: ExportOptions;
     try {
       safePaths = validatePathList(paths);
       safeOptions = validateExportOptions(opts);
     } catch (error) {
-      return { lines: [`⚠ ${(error as Error).message}`], readyPaths: [] };
+      return { lines: [`⚠ ${(error as Error).message}`], readyPaths: [], excludedCount: 0 };
     }
     const { tracks, missing, notAnalyzed } = await checkExportTracks(safePaths);
     const lines = exportSummary(adapter, tracks, safeOptions);
     if (missing.length) lines.unshift(`⚠ Fichiers introuvables écartés (${missing.length}) : ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}`);
     if (notAnalyzed) lines.unshift(`⚠ Morceaux sans analyse écartés : ${notAnalyzed}`);
-    return { lines, readyPaths: tracks.map((track) => track.path) };
+    return { lines, readyPaths: tracks.map((track) => track.path), excludedCount: missing.length + notAnalyzed };
   });
 
   ipcMain.handle('export', async (_e, id: AdapterInfo['id'], paths: unknown, opts: unknown): Promise<ExportResponse> => {
@@ -727,19 +730,32 @@ else if (SMOKE_DIR || SMOKE_WINDOW || SMOKE_SETTINGS || SMOKE_MODELS) app.setPat
 /** Renderer-side script of the smoke test (runs in the real UI). */
 const SMOKE_UI_SCRIPT = `(async () => {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (condition) => {
+    for (let i = 0; i < 40; i++) {
+      if (condition()) return true;
+      await wait(50);
+    }
+    return false;
+  };
   const $ = (id) => document.getElementById(id);
   const pads = () => [...document.querySelectorAll('.pad:not(.empty-pad)')];
   const btn = (el, label) => [...el.querySelectorAll('button')].find((b) => b.textContent === label);
   const out = {};
-  const rows = [...document.querySelectorAll('tr.row')];
+  const analyzed = () => [...document.querySelectorAll('tr.row')].filter((row) => row.querySelector('.c-key') && !row.classList.contains('busy'));
+  const bpmHeader = document.querySelector('#tracks th[data-sort="bpm"]');
+  out.liveTempoSort = await until(() => {
+    const bpms = analyzed().map((row) => parseFloat(row.cells[bpmHeader.cellIndex].textContent));
+    return bpms.length > 0 && bpmHeader.getAttribute('aria-sort') === 'descending'
+      && bpms.every((bpm, index) => index === 0 || bpms[index - 1] >= bpm);
+  });
+  const rows = analyzed();
   out.rows = rows.length;
-  const bpms = rows.map((row) => parseFloat(row.cells[3]?.textContent));
-  out.liveTempoSort = document.querySelector('#tracks th[data-sort="bpm"]').getAttribute('aria-sort') === 'descending' &&
-    bpms.every((bpm, index) => index === 0 || bpms[index - 1] >= bpm);
+  const totalRows = document.querySelectorAll('tr.row').length;
+  const isCurrent = (row) => row.getAttribute('aria-current') === 'true';
   rows[0].click();
   const profileSelect = $('profile');
-  const trackTitle = $('d-title').textContent;
-  const readTrack = async () => (await window.cuekoda.init()).tracks.find((track) => track.result?.title === trackTitle)?.result;
+  const trackPath = rows[0].dataset.track;
+  const readTrack = async () => (await window.cuekoda.init()).tracks.find((track) => track.path === trackPath)?.result;
   const beforeProfile = await readTrack();
   const activeProfile = profileSelect.value;
   const setProfile = async (id) => {
@@ -758,12 +774,11 @@ const SMOKE_UI_SCRIPT = `(async () => {
   await setProfile(activeProfile);
   if (rows.length > 1) {
     $('btn-next-track').click();
-    out.nextTrack = rows[1].getAttribute('aria-current') === 'true';
+    out.nextTrack = await until(() => isCurrent(rows[1]));
     $('btn-prev-track').click();
-    out.previousTrack = rows[0].getAttribute('aria-current') === 'true';
+    out.previousTrack = await until(() => isCurrent(rows[0]));
     $('btn-review-next').click();
-    await wait(50);
-    out.reviewNext = rows[1].getAttribute('aria-current') === 'true';
+    out.reviewNext = await until(() => isCurrent(rows[1]));
     $('btn-prev-track').click();
     out.reviewMarked = $('btn-reviewed').classList.contains('done');
   }
@@ -774,7 +789,7 @@ const SMOKE_UI_SCRIPT = `(async () => {
   search.dispatchEvent(new Event('input'));
   out.emptySearch = !$('no-matches').hidden && $('tracks').hidden;
   $('clear-filters').click();
-  out.filtersCleared = !search.value && document.querySelectorAll('tr.row').length === rows.length;
+  out.filtersCleared = !search.value && document.querySelectorAll('tr.row').length === totalRows;
   const notation = $('key-notation');
   const initialKey = rows[0].querySelector('.c-key .key');
   if (initialKey) {
@@ -842,15 +857,25 @@ const SMOKE_UI_SCRIPT = `(async () => {
   const persistedState = await window.cuekoda.init();
   out.editDeliveredWithoutDelay = persistedState.tracks.some((t) => t.result?.cues.some((c) => c.name === 'Smoke cue'));
   out.renamed = pads()[0].querySelector('input.nm').value === 'Smoke cue';
-  const trackPath = decodeURIComponent(new URL($('audio').src).pathname).replace(/^\\/([A-Za-z]:)/, '$1');
   const verification = await window.cuekoda.exportPreview('rekordbox', [trackPath, trackPath + '.missing'], { memoryCues: true, loops: 'accepted' });
-  out.exportChecksMissing = verification.readyPaths.length === 1 && verification.lines.some((line) => line.includes('.missing'));
+  out.exportChecksMissing = verification.readyPaths[0] === trackPath && verification.readyPaths.length === 1
+    && verification.excludedCount === 1 && verification.lines.some((line) => line.includes('.missing'));
   const before = pads().length;
   btn(pads()[pads().length - 1], '✕').click();
   await wait(50);
   out.cueDeleted = pads().length === before - 1;
   for (const t of ['loops', 'sections', 'mix', 'info', 'cues']) { $('t-' + t).click(); await wait(30); }
   out.tabsOk = !$('tab-cues').hidden;
+  $('t-cues').focus();
+  const tabKey = (key) => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const playhead = $('audio').currentTime;
+  tabKey('ArrowLeft');
+  const wrapped = document.activeElement === $('t-info') && !$('tab-info').hidden;
+  tabKey('Home');
+  tabKey('ArrowRight');
+  out.keyboardTabs = wrapped && document.activeElement === $('t-loops') && !$('tab-loops').hidden
+    && $('t-loops').tabIndex === 0 && $('t-cues').tabIndex === -1 && $('audio').currentTime === playhead;
+  tabKey('Home');
   $('btn-export').click();
   await wait(300);
   out.exportDialogOpen = $('dlg-export').open;
@@ -868,7 +893,7 @@ const SMOKE_UI_SCRIPT = `(async () => {
   btn($('tab-sections'), '+ Passage vocal à la lecture').click();
   await wait(50);
   out.vocalPartAdded = vRows() >= Math.max(1, v0);
-  out.vocalEdited = document.querySelector('.vocals-edit p').textContent.includes('corrigés');
+  out.vocalEdited = (await readTrack())?.vocals?.edited === true;
   $('t-cues').click();
   $('zoom-in').click();
   out.errorsShown = [...document.querySelectorAll('.err')].length;
@@ -925,7 +950,7 @@ const SMOKE_UI_SCRIPT = `(async () => {
     await wait(50);
     const mixBtns = () => [...$('tab-mix').querySelectorAll('button')].map((b) => b.textContent);
     const tb = [...$('tab-mix').querySelectorAll('button')].find((b) => b.textContent === '🎧 Transition');
-    out.transitionButton = !!tb;
+    out.transitionButton = tb ? true : null;
     if (tb) {
       tb.click();
       await wait(2500);
@@ -1201,12 +1226,25 @@ function runSmoke() {
   const report: Record<string, unknown> = { rendererErrors: [] as string[], batches: [] as unknown[] };
   // CUEKODA_SMOKE_LANG=en runs the whole smoke test with the English UI (temporary profile, nothing kept)
   const smokeLang = process.env.CUEKODA_SMOKE_LANG;
-  if (smokeLang === 'en' || smokeLang === 'fr') settingsStore.data.language = smokeLang;
+  const captureOnly = smokeLang === 'en' || smokeLang === 'fr';
+  settingsStore.data.language = smokeLang === 'en' ? 'en' : 'fr';
   // Electron ≥ 35: details on the event object (positional args deprecated, removed in 47)
   win!.webContents.on('console-message', (e) => {
     if (e.level === 'error') (report.rendererErrors as string[]).push(e.message);
   });
   const finish = () => {
+    const ui = report.ui as Record<string, unknown> | undefined;
+    const required = captureOnly ? ['detail'] : [
+      'liveTempoSort', 'preparationKeptMusic', 'detailVisible', 'splitterVisible', 'libraryCollapsed', 'libraryRestored',
+      'columnResized', 'openKeyDisplay', 'cueMoved', 'undoRestored', 'editDeliveredWithoutDelay', 'renamed', 'exportChecksMissing',
+      'cueDeleted', 'tabsOk', 'keyboardTabs', 'exportDialogOpen', 'memoryCueAdded', 'vocalPartAdded', 'vocalEdited', 'audioPlaying',
+    ];
+    if (!captureOnly && typeof ui?.rows === 'number' && ui.rows > 1) required.push('nextTrack', 'previousTrack', 'reviewNext');
+    const failures = required.filter((name) => ui?.[name] !== true);
+    if (!report.rendererLoaded || (report.rendererErrors as string[]).length) failures.push('renderer');
+    if (report.uiError || report.busyUiError || report.timeout) failures.push('run');
+    if (!captureOnly && (!report.uiEditPersisted || !report.editKeptAfterReanalysis || !report.exportOptionsKept)) failures.push('persistence');
+    report.failures = failures;
     report.tracks = Object.values(records()).map((r) => ({
       file: r.fileName, status: r.status, cached: r.cached, error: r.error,
       bpm: r.result?.bpm, key: r.result?.key.camelot, cues: r.result?.cues.length, sections: r.result?.sections?.length,
@@ -1215,7 +1253,8 @@ function runSmoke() {
     library.flush();
     report.libraryFileBytes = fs.statSync(path.join(userData(), 'library.json')).size;
     fs.writeFileSync(process.env.CUEKODA_SMOKE_REPORT ?? 'smoke-report.json', JSON.stringify(report, null, 2));
-    app.exit(0);
+    if (failures.length) console.error(`[smoke] checks failed: ${failures.join(', ')}`);
+    app.exit(failures.length ? 1 : 0);
   };
   let round = 0;
   let editedPath: string | null = null;
@@ -1229,7 +1268,7 @@ function runSmoke() {
           const busy = [...document.querySelectorAll('tr.busy')];
           const out = { busyRows: busy.length, header: document.getElementById('queue-label').textContent,
             queueVisible: !document.getElementById('queue').hidden };
-          if (${!smokeLang}) {
+          if (${!captureOnly}) {
             const bpm = document.querySelector('#tracks th[data-sort="bpm"]');
             bpm.click();
             bpm.click(); // descending before the first track results arrive
@@ -1253,7 +1292,6 @@ function runSmoke() {
   const runUi = async () => {
     try {
       // CUEKODA_SMOKE_LANG set = screenshot mode (README): no scripted edits, clean screens in that language
-      const captureOnly = smokeLang === 'en' || smokeLang === 'fr';
       const js = (code: string) => win!.webContents.executeJavaScript(`(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); ${code} })()`);
       if (captureOnly) {
         report.ui = await js(`
@@ -1261,7 +1299,13 @@ function runSmoke() {
           row.click();
           await wait(800);
           return { lang: document.documentElement.lang, detail: !document.getElementById('detail').hidden };`);
-      } else report.ui = await win!.webContents.executeJavaScript(SMOKE_UI_SCRIPT);
+      } else {
+        const analyzed = Object.values(records()).filter((r) => r.status === 'done').length;
+        if (!await waitForSmoke(() => js(`return document.querySelectorAll('tr.row:not(.busy) .c-key').length === ${analyzed}`))) {
+          throw new Error('Analysis results did not reach the library');
+        }
+        report.ui = await win!.webContents.executeJavaScript(SMOKE_UI_SCRIPT);
+      }
       // export target picker and mix-order suggestion, with screenshots when asked
       const shots = process.env.CUEKODA_SMOKE_SHOTS;
       const shot = async (name: string) => {
